@@ -4,6 +4,8 @@
  *   2. 用软件编码器生成各种码流，硬件解码后与软件解码逐像素比较；
  *   3. 用各硬件编码器编码合成画面，软件解码后与原画面比较。
  * 没有对应显卡或驱动的项目记为不可用，不算失败；解码或编码结果错误时返回非零值。
+ *
+ * 参数：-v 显示 FFmpeg 的详细信息；/dev/dri/renderD129 等路径指定 VAAPI 使用的设备。
  */
 #include <math.h>
 #include <stdio.h>
@@ -72,13 +74,17 @@ static AVFrame *make_frame(enum AVPixelFormat format, int width, int height, int
     for (int i = 0; i < 3; i++) {
         const AVComponentDescriptor *c = &desc->comp[i];
         int sx = i ? desc->log2_chroma_w : 0, sy = i ? desc->log2_chroma_h : 0;
+        double horizontal[2][4096];
+        for (int field = 0; field < 2; field++)
+            for (int x = 0; x < width >> sx; x++)
+                horizontal[field][x] = 50 * sin(((x << sx) + (index * 2 + field) * 2) / (i ? 97.0 : 53.0));
         for (int y = 0; y < height >> sy; y++) {
-            int time = index * 2 + (interlaced ? y & 1 : 0);
+            int field = interlaced ? y & 1 : 0, time = index * 2 + field;
             uint8_t *row = frame->data[c->plane] + (ptrdiff_t)y * frame->linesize[c->plane] + c->offset;
             double vertical = 30 * sin(((y << sy) - time) / 41.0);
             for (int x = 0; x < width >> sx; x++, row += c->step) {
                 int px = (x << sx) + time * 2;
-                double value = 128 + vertical + 50 * sin(px / (i ? 97.0 : 53.0)) + (i ? 0 : ((px >> 3 ^ y >> 3) & 1) * 14);
+                double value = 128 + vertical + horizontal[field][x] + (i ? 0 : ((px >> 3 ^ y >> 3) & 1) * 14);
                 int sample = (int)(value * (1 << (c->depth - 8)));
                 if (c->depth > 8)
                     AV_WL16(row, sample << c->shift);
@@ -261,9 +267,26 @@ static enum AVPixelFormat choose_format(AVCodecContext *decoder, const enum AVPi
     return AV_PIX_FMT_NONE;
 }
 
+/* 同一格式可能有多个解码器，硬件解码要选支持该设备的那一个。 */
+static const AVCodec *find_decoder(enum AVCodecID id, AVBufferRef *device)
+{
+    const AVCodec *codec;
+    void *position = NULL;
+    while (device && (codec = av_codec_iterate(&position))) {
+        const AVCodecHWConfig *config;
+        if (codec->id != id || !av_codec_is_decoder(codec))
+            continue;
+        for (int i = 0; (config = avcodec_get_hw_config(codec, i)); i++)
+            if (config->device_type == ((AVHWDeviceContext *)device->data)->type &&
+                config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)
+                return codec;
+    }
+    return avcodec_find_decoder(id);
+}
+
 static int decode(const Clip *clip, AVBufferRef *device, Result *result)
 {
-    const AVCodec *codec = avcodec_find_decoder(clip->parameters->codec_id);
+    const AVCodec *codec = find_decoder(clip->parameters->codec_id, device);
     AVCodecContext *decoder = codec ? avcodec_alloc_context3(codec) : NULL;
     AVFrame *frame = av_frame_alloc(), *memory = NULL;
     int ret = codec ? AVERROR(ENOMEM) : AVERROR_DECODER_NOT_FOUND;
@@ -369,8 +392,9 @@ static void verify_decoding(void)
                     lowest = FFMIN(lowest, psnr);
                 av_frame_free(&reference);
             }
+            /* MPEG-2 标准允许反变换有舍入差异，并会在预测帧之间累积；其余格式只允许输出时转换像素格式的舍入差异。 */
             int correct = !mismatched && hardware.count == FRAMES && hardware.hardware == FRAMES &&
-                          (software_ret < 0 ? lowest > 30 : maximum <= 4);
+                          (software_ret < 0 ? lowest > 30 : clip.parameters->codec_id == AV_CODEC_ID_MPEG2VIDEO ? lowest > 45 : maximum <= 2);
             failures += !correct;
             printf("%s  %d/%d frames, %s, max difference %d, lowest PSNR %.1f dB, %.0f fps\n", correct ? "ok" : "WRONG",
                    hardware.hardware, FRAMES, software_ret < 0 ? "against the source" : maximum ? "close to software" : "identical to software",
@@ -442,11 +466,18 @@ static void verify_encoding(void)
 
 int main(int argc, char **argv)
 {
+    const char *vaapi_device = NULL;
     setvbuf(stdout, NULL, _IONBF, 0);
-    av_log_set_level(argc > 1 && !strcmp(argv[1], "-v") ? AV_LOG_VERBOSE : AV_LOG_FATAL);
+    av_log_set_level(AV_LOG_FATAL);
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "-v"))
+            av_log_set_level(AV_LOG_VERBOSE);
+        else
+            vaapi_device = argv[i];
     printf("Hardware devices\n");
     for (int i = 0; i < FF_ARRAY_ELEMS(device_types); i++) {
-        int ret = av_hwdevice_ctx_create(&devices[i], device_types[i], NULL, NULL, 0);
+        int ret = av_hwdevice_ctx_create(&devices[i], device_types[i],
+                                         device_types[i] == AV_HWDEVICE_TYPE_VAAPI ? vaapi_device : NULL, NULL, 0);
         printf("  %-13s %s\n", av_hwdevice_get_type_name(device_types[i]), ret < 0 ? error_text(ret) : "available");
     }
     verify_decoding();

@@ -46,6 +46,7 @@ ENCODER_SOURCE="$ENCODER_WORK/encoder-src"
 ENCODER_BUILD="$ENCODER_WORK/encoder-build"
 ENCODER_PREFIX="$ENCODER_WORK/encoder-install"
 ENCODER_AR="${AR:-ar}"
+ENCODER_NM="${NM:-nm}"
 case "$ENCODER_PLATFORM" in
   # libvpx 的无版本号 darwin target 用于 iOS；macOS 必须使用带版本号的 target。
   macos) VPX_TARGET=$([[ "$ENCODER_ARCH" == "osx-x64" ]] && echo x86_64-darwin20-gcc || echo arm64-darwin20-gcc) ;;
@@ -135,7 +136,7 @@ encoder_cmake "$ENCODER_SOURCE/libaom-3.15.3" aom "${LIBAOM_CMAKE_FLAGS[@]}"
 encoder_source SVT-AV1-v4.3.0.tar.gz https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.gz \
   95ce8fc2381ba707e65ac8b9b2e165915bfbe9cd4d2f7b0f58d64ce31bd98f6d SVT-AV1-v4.3.0
 # 链接时优化会让静态归档只含编译器中间码，换一套工具链就无法链接。
-SVTAV1_CMAKE=(-DBUILD_APPS=OFF -DBUILD_TESTING=OFF -DSVT_AV1_LTO=OFF)
+SVTAV1_CMAKE=(-DLOG_QUIET=ON -DBUILD_APPS=OFF -DBUILD_TESTING=OFF -DSVT_AV1_LTO=OFF)
 if [[ "$ENCODER_ARCH" == "win-arm64" ]]; then
   SVTAV1_CMAKE+=(-DENABLE_SVE=OFF -DENABLE_SVE2=OFF)
 fi
@@ -179,10 +180,15 @@ mkdir -p "$ENCODER_BUILD/zlib"
 cp "$ENCODER_SOURCE/zlib-1.3.2/zlib.h" "$ENCODER_PREFIX/include/"
 ZLIB_OBJECTS=()
 for unit in adler32 compress crc32 deflate infback inffast inflate inftrees trees uncompr zutil; do
-  "$ENCODER_CC" -O2 -fPIC -DZ_PREFIX -c "$ENCODER_SOURCE/zlib-1.3.2/$unit.c" -o "$ENCODER_BUILD/zlib/$unit.o"
+  # Z_PREFIX 不处理 z_errmsg，单独改名，避免与使用方自带的 zlib（如 .NET）重复定义。
+  "$ENCODER_CC" -O2 -fPIC -DZ_PREFIX -Dz_errmsg=z_z_errmsg -c "$ENCODER_SOURCE/zlib-1.3.2/$unit.c" -o "$ENCODER_BUILD/zlib/$unit.o"
   ZLIB_OBJECTS+=("$ENCODER_BUILD/zlib/$unit.o")
 done
 "$ENCODER_AR" rcs "$ENCODER_PREFIX/lib/libz.a" "${ZLIB_OBJECTS[@]}"
+if "$ENCODER_NM" -g "$ENCODER_PREFIX/lib/libz.a" | grep -E ' [TDBRSC] _?(z_errmsg$|[a-y])'; then
+  echo 'zlib symbols without a prefix would clash with other copies of zlib.' >&2
+  exit 1
+fi
 cat > "$ENCODER_PREFIX/lib/pkgconfig/zlib.pc" <<PC
 prefix=$ENCODER_PREFIX
 libdir=\${prefix}/lib
