@@ -1,0 +1,48 @@
+name: Check hardware codec configuration
+
+on:
+  workflow_dispatch:
+
+# 只准备硬件编解码依赖并运行 FFmpeg configure，几分钟内确认各平台的选项都能生效。
+jobs:
+  check:
+    name: Configure [${{ matrix.arch }}]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: linux-x64, platform: linux, runner: ubuntu-24.04 }
+          - { arch: linux-arm64, platform: linux, runner: ubuntu-24.04-arm }
+          - { arch: win64, platform: windows, runner: windows-latest, msystem: MINGW64, prefix: mingw-w64-x86_64, cc: gcc }
+          - { arch: win-arm64, platform: windows, runner: windows-11-arm, msystem: CLANGARM64, prefix: mingw-w64-clang-aarch64, cc: clang }
+          - { arch: osx-arm64, platform: macos, runner: macos-15 }
+          - { arch: osx-x64, platform: macos, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux packages
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y build-essential nasm ninja-build pkg-config libva-dev libdrm-dev
+      - name: Install macOS packages
+        if: matrix.platform == 'macos'
+        run: brew install nasm
+      - name: Setup MSYS2
+        if: matrix.platform == 'windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          install: >-
+            diffutils make patch
+            ${{ matrix.prefix }}-${{ matrix.cc }}
+            ${{ matrix.prefix }}-cmake
+            ${{ matrix.prefix }}-ninja
+            ${{ matrix.prefix }}-pkgconf
+            ${{ matrix.arch == 'win64' && 'mingw-w64-x86_64-nasm' || '' }}
+      - name: Configure (Unix)
+        if: matrix.platform != 'windows'
+        run: bash tools/check_hardware_config.sh ${{ matrix.platform }} ${{ matrix.arch }} "$RUNNER_TEMP/check"
+      - name: Configure (Windows)
+        if: matrix.platform == 'windows'
+        shell: msys2 {0}
+        run: bash tools/check_hardware_config.sh ${{ matrix.platform }} ${{ matrix.arch }} "$(cygpath -u "$RUNNER_TEMP/check")" ${{ matrix.cc }}
