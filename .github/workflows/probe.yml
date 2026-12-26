@@ -1,0 +1,21 @@
+name: probe
+on: { push: { branches: [probe] } }
+jobs:
+  probe:
+    strategy: { matrix: { include: [ { a: x64, r: ubuntu-24.04 }, { a: arm64, r: ubuntu-24.04-arm } ] } }
+    runs-on: ${{ matrix.r }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsSL https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz | tar xJ
+          printf '#define AV_HAVE_BIGENDIAN 0\n#define AV_HAVE_FAST_UNALIGNED 1\n' > ffmpeg-9.0.2/libavutil/avconfig.h
+          mkdir out l
+          gcc -O2 -Iffmpeg-9.0.2 -c tools/verify_hardware.c -o v.o
+          nm -u v.o | awk '/ av/{print "void " $2 "(void){}"}' > s.c
+          gcc -shared -fPIC -Wl,-soname,libavutil.so.61 -o l/libavutil.so.61 s.c
+          gcc -shared -fPIC -Wl,-soname,libavcodec.so.63 -o l/libavcodec.so.63 -x c /dev/null
+          gcc v.o -Wl,--no-as-needed l/libavcodec.so.63 l/libavutil.so.61 -lm -Wl,-rpath,'$ORIGIN' -o out/verify_hardware
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-linux-${{ matrix.a }}
+          path: out
