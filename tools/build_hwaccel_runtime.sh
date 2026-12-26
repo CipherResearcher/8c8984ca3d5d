@@ -65,9 +65,9 @@ add_amf() {
 }
 
 add_qsv() {
-  hw_source libvpl-2.16.0.tar.gz https://codeload.github.com/intel/libvpl/tar.gz/refs/tags/v2.16.0 \
-    d60931937426130ddad9f1975c010543f0da99e67edb1c6070656b7947f633b6
-  cmake -S "$HW_BUILD/libvpl-2.16.0" -B "$HW_BUILD/vpl" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  hw_source libvpl-2.17.0.tar.gz https://codeload.github.com/intel/libvpl/tar.gz/refs/tags/v2.17.0 \
+    4de3e2faf1e8307fb282e4a43f443191810f6a6b0a484fffa7995ba1c814c6ec
+  cmake -S "$HW_BUILD/libvpl-2.17.0" -B "$HW_BUILD/vpl" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$HW_PREFIX" -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_SHARED_LIBS=OFF \
     -DBUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF -DINSTALL_EXAMPLES=OFF
   cmake --build "$HW_BUILD/vpl" -j "$HW_JOBS"
@@ -75,7 +75,7 @@ add_qsv() {
   HARDWARE_FLAGS+=(--enable-libvpl "--disable-decoder=*_qsv")
   HARDWARE_ENCODERS+=",h264_qsv,hevc_qsv,av1_qsv"
   HARDWARE_CONFIG+=",LIBVPL"
-  HARDWARE_VERSIONS+=("Intel libvpl: 2.16.0 (static dispatcher, driver loaded at runtime)")
+  HARDWARE_VERSIONS+=("Intel libvpl: 2.17.0 (static dispatcher, driver loaded at runtime)")
 }
 
 add_mediafoundation() {

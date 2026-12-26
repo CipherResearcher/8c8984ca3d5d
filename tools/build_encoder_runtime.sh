@@ -132,6 +132,23 @@ if [[ "$ENCODER_MUSL_PROFILE" == true ]]; then
 fi
 encoder_cmake "$ENCODER_SOURCE/libaom-3.15.3" aom "${LIBAOM_CMAKE_FLAGS[@]}"
 
+encoder_source SVT-AV1-v4.3.0.tar.gz https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.gz \
+  95ce8fc2381ba707e65ac8b9b2e165915bfbe9cd4d2f7b0f58d64ce31bd98f6d SVT-AV1-v4.3.0
+# 链接时优化会让静态归档只含编译器中间码，换一套工具链就无法链接。
+SVTAV1_CMAKE=(-DBUILD_APPS=OFF -DBUILD_TESTING=OFF -DSVT_AV1_LTO=OFF)
+if [[ "$ENCODER_ARCH" == "win-arm64" ]]; then
+  SVTAV1_CMAKE+=(-DENABLE_SVE=OFF -DENABLE_SVE2=OFF)
+fi
+encoder_cmake "$ENCODER_SOURCE/SVT-AV1-v4.3.0" svtav1 "${SVTAV1_CMAKE[@]}"
+
+# AV1 软件解码；FFmpeg 优先选用 libdav1d，速度明显快于 libaom。
+encoder_source dav1d-1.5.5.tar.xz https://downloads.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz \
+  ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e dav1d-1.5.5
+meson setup "$ENCODER_BUILD/dav1d" "$ENCODER_SOURCE/dav1d-1.5.5" --buildtype=release --default-library=static \
+  --prefix="$ENCODER_PREFIX" --libdir=lib -Denable_tools=false -Denable_tests=false
+meson compile -C "$ENCODER_BUILD/dav1d" -j "$ENCODER_JOBS"
+meson install -C "$ENCODER_BUILD/dav1d"
+
 # MP3 编码；AVI 文件最常用的音频格式。
 encoder_source lame-3.101.tar.gz https://downloads.sourceforge.net/project/lame/lame/3.101/lame-3.101.tar.gz \
   7578af6eebd578b2bd64e468fac4ae1f03670a7e028166e67f855674b9b6aeac lame-3.101
@@ -185,9 +202,10 @@ SOFTWARE_ENCODERS+=",libmp3lame,adpcm_ms,adpcm_ima_wav,wmav1,wmav2"
 SOFTWARE_ENCODERS+=",aac,ac3,ac3_fixed,eac3,mp2,mp2fixed,alac,flac,wavpack,tta"
 SOFTWARE_ENCODERS+=",pcm_s8,pcm_u8,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be"
 SOFTWARE_ENCODERS+=",pcm_f32le,pcm_f32be,pcm_f64le,pcm_f64be,pcm_alaw,pcm_mulaw"
-SOFTWARE_ENCODERS+=",libopus,libvpx_vp8,libvpx_vp9,libaom_av1"
-SOFTWARE_ENCODER_FLAGS=(--enable-libopus --enable-libvpx --enable-libaom --enable-libmp3lame --enable-zlib)
-ENCODER_ARCHIVES=(opus vpx aom mp3lame z)
+SOFTWARE_ENCODERS+=",libopus,libvpx_vp8,libvpx_vp9,libaom_av1,libsvtav1"
+SOFTWARE_ENCODER_FLAGS=(--enable-libopus --enable-libvpx --enable-libaom --enable-libsvtav1 --enable-libdav1d
+  --enable-libmp3lame --enable-zlib)
+ENCODER_ARCHIVES=(opus vpx aom SvtAv1Enc dav1d mp3lame z)
 if [[ "$ENCODER_FLAVOR" == gpl ]]; then
   encoder_source x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.gz \
     https://codeload.github.com/mirror/x264/tar.gz/b35605ace3ddf7c1a5d67a2eb553f034aef41d55 \
@@ -276,7 +294,8 @@ fi
 } > "$ENCODER_PREFIX/ffmpeg-options.sh"
 cat > "$ENCODER_PREFIX/versions.txt" <<VERSIONS
 Software encoders: $SOFTWARE_ENCODERS
-Encoder dependencies (static): libvpx 1.17.0, libaom 3.15.3, Opus 1.6.1, LAME 3.101
+Encoder dependencies (static): libvpx 1.17.0, libaom 3.15.3, SVT-AV1 4.3.0, Opus 1.6.1, LAME 3.101
+AV1 decoder dependency (static): dav1d 1.5.5
 Compression library (static): zlib 1.3.2
 VERSIONS
 if [[ "$ENCODER_ARCH" == "win-arm64" ]]; then
