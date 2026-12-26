@@ -19,7 +19,7 @@ export PKG_CONFIG_PATH="$work/hwaccel-install/lib/pkgconfig"
 extra=()
 case "$platform" in
   macos) extra=(--enable-videotoolbox) ;;
-  windows) extra=(--enable-d3d11va --enable-dxva2 --target-os=mingw32 --pkg-config=pkgconf) ;;
+  windows) extra=(--enable-d3d11va --enable-dxva2 --target-os=mingw32 --pkg-config=pkgconf --extra-libs=-lstdc++) ;;
 esac
 ./configure --cc="$compiler" --disable-autodetect --disable-programs --disable-doc --disable-debug --enable-gpl --enable-version3 \
   --pkg-config-flags=--static ${extra[@]:+"${extra[@]}"} --disable-encoders "${HARDWARE_FLAGS[@]}" || { tail -n 200 ffbuild/config.log; exit 1; }
