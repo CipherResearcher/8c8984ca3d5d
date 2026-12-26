@@ -143,7 +143,7 @@ spliced into every source bitstream.
 - x264: `b35605ace3ddf7c1a5d67a2eb553f034aef41d55` (GPL builds only).
 - x265: 4.3 (GPL builds only).
 - libvpx: 1.17.0; libaom: 3.15.3; SVT-AV1: 4.3.0.
-- Opus: 1.6.1; LAME: 3.101.
+- Opus: 1.6.1; LAME: 4.1.
 - dav1d: 1.5.5, the preferred AV1 software decoder.
 - zlib: 1.3.2, for TSCC, ZMBV, PNG and other zlib-based codecs and for compressed
   Matroska and MOV data. Its symbols carry a `z_` prefix so that a static consumer

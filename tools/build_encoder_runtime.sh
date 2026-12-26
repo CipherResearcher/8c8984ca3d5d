@@ -150,8 +150,8 @@ meson compile -C "$ENCODER_BUILD/dav1d" -j "$ENCODER_JOBS"
 meson install -C "$ENCODER_BUILD/dav1d"
 
 # MP3 编码；AVI 文件最常用的音频格式。
-encoder_source lame-3.101.tar.gz https://downloads.sourceforge.net/project/lame/lame/3.101/lame-3.101.tar.gz \
-  7578af6eebd578b2bd64e468fac4ae1f03670a7e028166e67f855674b9b6aeac lame-3.101
+encoder_source lame-4.1.tar.gz https://downloads.sourceforge.net/project/lame/lame/4.1/lame-4.1.tar.gz \
+  9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11 lame-4.1
 ENCODER_CC=cc
 LAME_HOST_ARGS=()
 if [[ "$ENCODER_PLATFORM" == windows ]]; then
@@ -163,7 +163,7 @@ if [[ "$ENCODER_ARCH" == "win-arm64" ]]; then
 fi
 mkdir -p "$ENCODER_BUILD/lame"
 pushd "$ENCODER_BUILD/lame" >/dev/null
-CC="$ENCODER_CC" "$ENCODER_SOURCE/lame-3.101/configure" --prefix="$ENCODER_PREFIX" --libdir="$ENCODER_PREFIX/lib" \
+CC="$ENCODER_CC" "$ENCODER_SOURCE/lame-4.1/configure" --prefix="$ENCODER_PREFIX" --libdir="$ENCODER_PREFIX/lib" \
   --disable-shared --enable-static --with-pic --disable-frontend --disable-decoder --disable-gtktest \
   ${LAME_HOST_ARGS[@]:+"${LAME_HOST_ARGS[@]}"}
 make -j "$ENCODER_JOBS"
@@ -294,7 +294,7 @@ fi
 } > "$ENCODER_PREFIX/ffmpeg-options.sh"
 cat > "$ENCODER_PREFIX/versions.txt" <<VERSIONS
 Software encoders: $SOFTWARE_ENCODERS
-Encoder dependencies (static): libvpx 1.17.0, libaom 3.15.3, SVT-AV1 4.3.0, Opus 1.6.1, LAME 3.101
+Encoder dependencies (static): libvpx 1.17.0, libaom 3.15.3, SVT-AV1 4.3.0, Opus 1.6.1, LAME 4.1
 AV1 decoder dependency (static): dav1d 1.5.5
 Compression library (static): zlib 1.3.2
 VERSIONS

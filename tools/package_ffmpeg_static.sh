@@ -108,6 +108,14 @@ for flag in "${extra_flags[@]}"; do
       # Require the bundled static archive even if the consumer has an import library.
       link_flags+=(-Wl,-l:libiconv.a)
       ;;
+    windows:-lmfuuid|windows:-lstrmiids)
+      # Media Foundation 的接口标识只存在于工具链的静态归档，随包提供，使用方不必另外链接。
+      name="lib${flag#-l}.a"
+      if [[ ! -f "$stage/lib/$name" ]]; then
+        cp "$("$([[ "$target_arch" == win-arm64 ]] && echo clang || echo gcc)" -print-file-name="$name")" "$stage/lib/$name"
+      fi
+      link_flags+=("$flag")
+      ;;
     windows:/*|windows:[a-zA-Z]:[\\/]*)
       echo "Unexpected absolute library path for static package: $flag" >&2
       exit 1
