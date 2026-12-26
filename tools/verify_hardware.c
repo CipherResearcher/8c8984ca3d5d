@@ -333,7 +333,7 @@ static void verify_decoding(void)
         {"MPEG-2", "mpeg2video", NULL, AV_PIX_FMT_YUV420P, 0},
         {"MPEG-2 interlaced", "mpeg2video", NULL, AV_PIX_FMT_YUV420P, 1},
         {"VP9", "libvpx-vp9", "deadline=realtime:cpu-used=8", AV_PIX_FMT_YUV420P, 0},
-        {"AV1", "libaom-av1", "usage=realtime:cpu-used=9", AV_PIX_FMT_YUV420P, 0},
+        {"AV1", "libaom-av1", "usage=realtime:cpu-used=8", AV_PIX_FMT_YUV420P, 0},
     };
     printf("\nHardware decoding (1920x1080, %d frames)\n", FRAMES);
     for (int s = 0; s < FF_ARRAY_ELEMS(streams); s++) {
